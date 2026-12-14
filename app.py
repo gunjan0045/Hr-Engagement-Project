@@ -1,232 +1,152 @@
+"""WorkPulse: presentation over the shared employee metric pipeline."""
 from pathlib import Path
-
-import numpy as np
 import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
+from src import ui
 from src.metrics import build_metrics
 
-st.set_page_config(
-    page_title="Employee Engagement & Burnout Diagnostics",
-    page_icon="??",
-    layout="wide",
-)
-
+st.set_page_config(page_title="WorkPulse | Early-warning HR analytics", page_icon="💓", layout="wide")
+ui.inject_css()
 DATA_FILE = Path(__file__).parent / "data" / "employee_data.csv"
-SAT_COLS = ["JobInvolvement", "JobSatisfaction", "EnvironmentSatisfaction", "RelationshipSatisfaction"]
+FOOTER = "Built for Unified Mentor Internship | Dataset: HR Employee Attrition (sample data) | Built with Streamlit"
+from types import SimpleNamespace
+from views.overview import render as overview
 
-
-# ----------------------------------------------------------------------------
-# 1. DATA LOADING + FEATURE ENGINEERING
-# ----------------------------------------------------------------------------
-# Cache the shared metric calculation.
-cached_build_metrics = st.cache_data(build_metrics)
+pages = [
+    # Streamlit reserves / for the default page. Keep /overview addressable too.
+    st.Page(overview, title="Overview", default=True, url_path="home", visibility="hidden"),
+    st.Page("views/overview.py", title="Overview", url_path="overview"),
+    st.Page("views/engagement.py", title="Engagement", url_path="engagement"),
+    st.Page("views/burnout.py", title="Burnout", url_path="burnout"),
+    st.Page("views/roles_career.py", title="Roles & Career", url_path="roles"),
+    st.Page("views/deep_dive.py", title="Deep Dive", url_path="deep-dive"),
+    st.Page("views/manager_actions.py", title="Manager Actions", url_path="manager-actions"),
+    st.Page("views/attrition_context.py", title="Attrition", url_path="attrition"),
+    st.Page("views/methodology.py", title="Methodology", url_path="methodology"),
+]
+pg = st.navigation(pages, position="hidden")
+icons = ("dashboard", "favorite", "local_fire_department", "work", "query_stats",
+         "assignment_turned_in", "group_remove", "menu_book")
+active_index = next((i for i, item in enumerate(pages[1:], 1) if item.url_path == pg.url_path), 1)
+st.html(f"""<style>
+.st-key-page-nav [data-testid=stElementContainer]:nth-child({active_index}) a {{
+    background:linear-gradient(115deg,#0284D7,#2458EA) !important;
+    border-color:#38BDF8; box-shadow:0 3px 14px #0284C74D;
+}}
+</style>""")
+with st.container(key="page-nav"):
+    for page, icon in zip(pages[1:], icons):
+        st.page_link(page, icon=f":material/{icon}:", width="stretch")
 
 @st.cache_data
-def load_file(path: Path) -> pd.DataFrame:
+def load_file(path):
     return pd.read_csv(path)
 
+cached_build_metrics = st.cache_data(build_metrics)
+with st.spinner("Preparing your workforce insights…"):
+    if DATA_FILE.exists():
+        raw = load_file(DATA_FILE)
+    else:
+        st.warning("Dataset not found. Upload a CSV or place it at data/employee_data.csv.")
+        upload = st.file_uploader("Upload employee CSV", type="csv")
+        if upload is None:
+            st.caption(FOOTER)
+            st.stop()
+        raw = pd.read_csv(upload)
+    df = cached_build_metrics(raw)
 
-if DATA_FILE.exists():
-    raw = load_file(DATA_FILE)
-else:
-    st.warning("Dataset nahi mila. CSV upload karein (ya `data/employee_data.csv` me rakhein).")
-    up = st.file_uploader("Upload employee CSV", type="csv")
-    if up is None:
-        st.stop()
-    raw = pd.read_csv(up)
+ten_min, ten_max = int(df.YearsAtCompany.min()), int(df.YearsAtCompany.max())
 
-df = cached_build_metrics(raw)
+def reset_filters():
+    for key in ("departments", "roles", "all_roles", "overtime", "threshold", "tenure"):
+        st.session_state.pop(key, None)
 
-# ----------------------------------------------------------------------------
-# 2. SIDEBAR FILTERS (User Capabilities)
-# ----------------------------------------------------------------------------
-st.sidebar.header("Filters")
-depts = st.sidebar.multiselect("Department", sorted(df["Department"].unique()), default=sorted(df["Department"].unique()))
-roles_avail = sorted(df[df["Department"].isin(depts)]["JobRole"].unique())
-roles = st.sidebar.multiselect("Job Role", roles_avail, default=roles_avail)
-ot = st.sidebar.radio("Overtime", ["All", "Only Overtime", "No Overtime"], horizontal=True)
-threshold = st.sidebar.slider("Engagement threshold (low-engagement cut-off)", 0, 100, 50)
-ten_min, ten_max = int(df["YearsAtCompany"].min()), int(df["YearsAtCompany"].max())
-tenure = st.sidebar.slider("Tenure range (years at company)", ten_min, ten_max, (ten_min, ten_max))
+with st.sidebar:
+    st.markdown('<div class="sidebar-brand">◈ Work<span>Pulse</span></div><div class="sidebar-subtitle">Early-warning HR analytics</div>', unsafe_allow_html=True)
+    departments = sorted(df.Department.unique())
+    st.markdown('<div class="sidebar-label">WORKFORCE</div>', unsafe_allow_html=True)
+    selected = st.session_state.get("departments", departments)
+    with st.expander(f"Departments · {len(selected)} of {len(departments)}", icon=":material/domain:"):
+        depts = st.multiselect("Department", departments, default=departments, key="departments", label_visibility="collapsed")
+    roles_avail = sorted(df.loc[df.Department.isin(depts), "JobRole"].unique())
+    selected_roles = roles_avail if st.session_state.get("all_roles", True) else st.session_state.get("roles", [])
+    count = len(set(selected_roles).intersection(roles_avail))
+    with st.expander(f"Job roles · {count} of {len(roles_avail)}", icon=":material/work_outline:"):
+        all_roles = st.checkbox("Select all roles", value=True, key="all_roles")
+        if all_roles:
+            st.session_state["roles"] = roles_avail
+        elif "roles" in st.session_state:
+            st.session_state["roles"] = [r for r in st.session_state["roles"] if r in roles_avail]
+        roles = st.multiselect("Job Role", roles_avail, key="roles", disabled=all_roles, label_visibility="collapsed")
+    if ten_min == ten_max:
+        tenure = (ten_min, ten_max)
+        st.caption(f"Tenure: {ten_min} years for all employees.")
+    else:
+        tenure = st.slider("Tenure range (years at company)", ten_min, ten_max, (ten_min, ten_max), key="tenure", help="Include employees whose tenure falls within this range.")
+    st.markdown('<div class="sidebar-label">WORKLOAD &amp; ALERTS</div>', unsafe_allow_html=True)
+    overtime = st.radio("Overtime", ["All", "Only Overtime", "No Overtime"], horizontal=True, key="overtime",
+                        format_func=lambda value: {"Only Overtime": "Yes", "No Overtime": "No"}.get(value, value))
+    st.markdown('<div class="filter-title">Low engagement cut-off</div>', unsafe_allow_html=True)
+    threshold = st.slider("Engagement threshold (low-engagement cut-off)", 0, 100, 50, key="threshold", label_visibility="collapsed")
+    st.button("Reset filters", on_click=reset_filters, width="stretch", icon=":material/restart_alt:")
 
-f = df[df["Department"].isin(depts) & df["JobRole"].isin(roles)]
-if ot == "Only Overtime":
-    f = f[f["OverTimeFlag"] == 1]
-elif ot == "No Overtime":
-    f = f[f["OverTimeFlag"] == 0]
-f = f[f["YearsAtCompany"].between(*tenure)]
+f = df[df.Department.isin(depts) & df.JobRole.isin(roles) & df.YearsAtCompany.between(*tenure)]
+if overtime != "All":
+    f = f[f.OverTimeFlag.eq(1 if overtime == "Only Overtime" else 0)]
+with st.sidebar:
+    st.markdown(f'<div class="view-pill"><strong>{len(f):,}</strong> of {len(df):,} employees in view</div>', unsafe_allow_html=True)
+    st.download_button("Download filtered data (CSV)", f.to_csv(index=False).encode("utf-8"), "filtered_employee_data.csv", mime="text/csv", type="primary", width="stretch", icon=":material/download:")
 
-st.title("Employee Engagement, Satisfaction & Burnout Diagnostics")
-st.caption("Early-warning analytics for HR: detect disengagement and burnout *before* attrition happens.")
-
+if pg.url_path in ("", "overview"):
+    ui.hero("Employee Engagement, Satisfaction & Burnout Diagnostics", "Explore engagement, spot workload pressure and see which teams may need support.", [f"{len(df):,} employees", f"{len(departments)} departments", f"{df.JobRole.nunique()} job roles", "Sample HR dataset"])
 if f.empty:
-    st.error("Selected filters me koi employee nahi mila. Filters change karein.")
+    ui.insight_card("◎ No employees match these filters. Select a department or job role, widen the tenure range, or use Reset filters.")
+    st.info("No employees match these filters. Try selecting a department or job role, or widening the tenure range.")
+    st.caption(FOOTER)
     st.stop()
 
-# ----------------------------------------------------------------------------
-# 3. KPI ROW
-# ----------------------------------------------------------------------------
-k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Engagement Index", f"{f['EngagementIndex'].mean():.1f} / 100", help='Mean of ((rating - 1) / 3) across the four engagement dimensions, times 100.')
-k2.metric("Burnout Risk Score", f"{f['BurnoutScore'].mean():.2f} / 2", help='Mean of OverTimeFlag + (WorkLifeBalance <= 2), on a 0?2 scale.')
-k3.metric("Work-Life Balance Index", f"{f['WorkLifeBalance'].mean():.2f} / 4", help='Mean validated WorkLifeBalance rating on the 1?4 scale.')
-k4.metric("Satisfaction Stability", f"{f['SatisfactionStability'].mean():.1f}", help='Mean of (1 - population std of four normalized ratings / 0.5) ? 100.')
-k5.metric("Workload Stress", f"{f['WorkloadStress'].mean():.1f}", help='Mean of ((TravelScore / 2) + OverTimeFlag) / 2 ? 100.')
-st.caption(f"Employees in view: **{len(f):,}** of {len(df):,}")
+if pg.url_path in ("", "overview"):
+    engagement, burnout, wlb, stability, workload = (f[c].mean() for c in ["EngagementIndex", "BurnoutScore", "WorkLifeBalance", "SatisfactionStability", "WorkloadStress"])
+    kpis = [
+        ("Engagement Index", f"{engagement:.1f} / 100", "Good (≥ 60)" if engagement >= 60 else "Below target (< 60)", engagement >= 60, "Mean of ((rating - 1) / 3) across four engagement dimensions × 100.", "&#9672;"),
+        ("Burnout Risk Score", f"{burnout:.2f} / 2", "Lower risk (< 1)" if burnout < 1 else "Elevated (≥ 1)", burnout < 1, "Mean of OverTimeFlag + (WorkLifeBalance ≤ 2), on a 0–2 scale.", "&#9873;"),
+        ("Work-Life Balance Index", f"{wlb:.2f} / 4", "Good (≥ 3)" if wlb >= 3 else "Below target (< 3)", wlb >= 3, "Mean validated WorkLifeBalance rating, on the original 1–4 scale.", "&#9825;"),
+        ("Satisfaction Stability", f"{stability:.1f} / 100", "Consistent (≥ 60)" if stability >= 60 else "Mixed ratings (< 60)", stability >= 60, "Mean of (1 - population std of four normalized ratings / 0.5) × 100.", "&#9788;"),
+        ("Workload Stress", f"{workload:.1f} / 100", "Lower load (< 50)" if workload < 50 else "Elevated (≥ 50)", workload < 50, "Mean of ((TravelScore / 2) + OverTimeFlag) / 2 × 100.", "&#8645;"),
+    ]
+    with st.container(key="kpi-row"):
+        for column, (label, value, status, good, formula, icon) in zip(st.columns(5), kpis):
+            with column:
+                ui.kpi_card(label, value, status, "good" if good else "bad", formula, icon)
+st.caption(f"Employees in view: **{len(f):,}** of {len(df):,} · All insights reflect your filters · Status pills use fixed guide thresholds")
 
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
-    ["Engagement Health", "Burnout Risk", "Role & Career Stage", "Manager Action Panel", "Engagement vs Attrition", "Methodology"]
+low = f[f.EngagementIndex.lt(threshold)]
+high = f[f.BurnoutRisk.eq("High")]
+department_engagement = f.groupby("Department").EngagementIndex.mean()
+role_engagement = f.groupby("JobRole").EngagementIndex.mean()
+department_risk = f.assign(HighBurn=f.BurnoutRisk.eq("High")).groupby("Department").HighBurn.agg(["mean", "sum", "size"])
+priority_department = department_risk["mean"].idxmax() if len(high) else department_engagement.idxmin()
+highest = department_risk.loc[priority_department]
+overtime_scores = f.groupby("OverTimeFlag").EngagementIndex.mean()
+gap = overtime_scores[1] - overtime_scores[0] if {0, 1}.issubset(overtime_scores.index) else None
+gap_text = f"Overtime minus non-overtime engagement: {gap:+.2f} points." if gap is not None else "Overtime engagement gap unavailable: both groups must be in the filtered data."
+recommendations = [
+    f"Review workloads and overtime in {priority_department}: the highest High-burnout share is {highest['mean']:.1%} ({int(highest['sum'])} of {int(highest['size'])} employees)." if len(high) else "No High-burnout employees in this selection; maintain regular workload and work-life balance check-ins.",
+    f"Start listening sessions with {role_engagement.idxmin()}, the role with the lowest average engagement ({role_engagement.min():.1f}/100).",
+    f"Review overtime practices alongside manager check-ins. {gap_text}" if gap is not None else f"Compare overtime groups with a broader selection. {gap_text}",
+]
+
+st.session_state.dashboard = SimpleNamespace(
+    f=f,
+    df=df,
+    raw=raw,
+    threshold=threshold,
+    low=low,
+    high=high,
+    priority_department=priority_department,
+    department_engagement=department_engagement,
+    gap_text=gap_text,
+    recommendations=recommendations,
 )
-
-# ---------------- Tab 1: Engagement Health Overview ----------------
-with tab1:
-    department_engagement = f.groupby("Department")["EngagementIndex"].mean()
-    overtime_engagement = f.groupby("OverTimeFlag")["EngagementIndex"].mean()
-    gap_text = (f"Overtime minus non-overtime engagement: {overtime_engagement[1] - overtime_engagement[0]:+.2f} points."
-                if {0, 1}.issubset(overtime_engagement.index) else "Overtime engagement gap unavailable: both groups must be in the filtered data.")
-    st.info("Auto insights\n\n"
-            f"- Lowest average engagement: {department_engagement.idxmin()} ({department_engagement.min():.2f}/100).\n"
-            f"- High burnout risk: {f['BurnoutRisk'].eq('High').mean():.2%} of employees.\n"
-            f"- {gap_text}")
-    c1, c2 = st.columns([1, 2])
-    with c1:
-        fig = go.Figure(
-            go.Indicator(
-                mode="gauge+number",
-                value=f["EngagementIndex"].mean(),
-                title={"text": "Organization Engagement Score"},
-                gauge={
-                    "axis": {"range": [0, 100]},
-                    "steps": [
-                        {"range": [0, 40], "color": "#f8d7da"},
-                        {"range": [40, 70], "color": "#fff3cd"},
-                        {"range": [70, 100], "color": "#d4edda"},
-                    ],
-                },
-            )
-        )
-        st.plotly_chart(fig, use_container_width=True)
-    with c2:
-        fig = px.histogram(f, x="EngagementIndex", nbins=25, title="Engagement Index Distribution")
-        fig.add_vline(x=threshold, line_dash="dash", line_color="red", annotation_text="Threshold")
-        st.plotly_chart(fig, use_container_width=True)
-
-    st.subheader("Satisfaction distribution")
-    cols = st.columns(4)
-    for col, name in zip(cols, SAT_COLS):
-        counts = f[name].round().astype(int).value_counts().sort_index().reset_index()
-        counts.columns = [name, "Employees"]
-        col.plotly_chart(
-            px.bar(counts, x=name, y="Employees", title=name), use_container_width=True
-        )
-
-# ---------------- Tab 2: Burnout Risk Dashboard ----------------
-with tab2:
-    c1, c2 = st.columns(2)
-    risk_order = ["Low", "Medium", "High"]
-    rc = f["BurnoutRisk"].value_counts().reindex(risk_order).fillna(0).reset_index()
-    rc.columns = ["BurnoutRisk", "Employees"]
-    c1.plotly_chart(
-        px.pie(rc, names="BurnoutRisk", values="Employees", title="Burnout Risk Levels",
-               color="BurnoutRisk", color_discrete_map={"Low": "#2ecc71", "Medium": "#f1c40f", "High": "#e74c3c"}),
-        use_container_width=True,
-    )
-    dep = f.groupby("Department")["BurnoutScore"].mean().reset_index()
-    c2.plotly_chart(px.bar(dep, x="Department", y="BurnoutScore", title="Avg Burnout Score by Department"),
-                    use_container_width=True)
-
-    st.subheader("Overtime & work-life imbalance")
-    heat = pd.crosstab(f["WorkLifeBalance"].round().astype(int), f["OverTime"])
-    st.plotly_chart(px.imshow(heat, text_auto=True, aspect="auto", title="WorkLifeBalance vs OverTime (headcount)"),
-                    use_container_width=True)
-
-    st.subheader("Workload & stress analysis")
-    a, b, c = st.columns(3)
-    a.plotly_chart(px.bar(f.groupby("OverTime")["EngagementIndex"].mean().reset_index(),
-                          x="OverTime", y="EngagementIndex", title="Engagement: Overtime vs Not"),
-                   use_container_width=True)
-    b.plotly_chart(px.bar(f.groupby("BusinessTravel")["EngagementIndex"].mean().reset_index(),
-                          x="BusinessTravel", y="EngagementIndex", title="Engagement by Travel Frequency"),
-                   use_container_width=True)
-    c.plotly_chart(px.bar(f.groupby("CommuteBand", observed=True)["EngagementIndex"].mean().reset_index(),
-                          x="CommuteBand", y="EngagementIndex", title="Engagement by Commute"),
-                   use_container_width=True)
-
-    st.subheader("High-risk employee segments")
-    seg = (f[f["BurnoutRisk"] == "High"].groupby(["Department", "JobRole"]).size()
-           .reset_index(name="HighRiskEmployees").sort_values("HighRiskEmployees", ascending=False))
-    st.dataframe(seg, use_container_width=True, hide_index=True)
-
-# ---------------- Tab 3: Role & Career Stage ----------------
-with tab3:
-    role = f.groupby("JobRole")["EngagementIndex"].mean().sort_values().reset_index()
-    st.plotly_chart(px.bar(role, x="EngagementIndex", y="JobRole", orientation="h",
-                           title="Engagement by Job Role"), use_container_width=True)
-    c1, c2 = st.columns(2)
-    lvl = f.groupby("JobLevel")["EngagementIndex"].mean().reset_index()
-    c1.plotly_chart(px.bar(lvl, x="JobLevel", y="EngagementIndex", title="Engagement by Job Level"),
-                    use_container_width=True)
-    ten = f.groupby("YearsAtCompany")["EngagementIndex"].mean().reset_index()
-    c2.plotly_chart(px.line(ten, x="YearsAtCompany", y="EngagementIndex", markers=True,
-                            title="Tenure vs Engagement Trend"), use_container_width=True)
-    c3, c4 = st.columns(2)
-    yr = f.groupby("YearsInCurrentRole")["EngagementIndex"].mean().reset_index()
-    c3.plotly_chart(px.line(yr, x="YearsInCurrentRole", y="EngagementIndex", markers=True,
-                            title="Years in Current Role vs Engagement"), use_container_width=True)
-    stg = f.groupby("Stagnant")["EngagementIndex"].mean().reset_index()
-    c4.plotly_chart(px.bar(stg, x="Stagnant", y="EngagementIndex", title="Stagnation-linked Disengagement"),
-                    use_container_width=True)
-
-# ---------------- Tab 4: Manager Action Panel ----------------
-with tab4:
-    low = f[f["EngagementIndex"] < threshold]
-    st.metric("Low-engagement employees", f"{len(low):,}", help=f"Engagement < {threshold}")
-    if low.empty:
-        st.success("Is threshold par koi low-engagement employee nahi hai.")
-    else:
-        st.subheader("Low-engagement alerts")
-        show = ["Department", "JobRole", "JobLevel", "YearsAtCompany", "OverTime", "WorkLifeBalance",
-                "EngagementIndex", "BurnoutRisk"]
-        alerts = low[show].sort_values("EngagementIndex").round(1)
-        st.dataframe(alerts, use_container_width=True, hide_index=True)
-        st.download_button("Download alerts (CSV)", alerts.to_csv(index=False), "low_engagement_alerts.csv")
-
-        st.subheader("🎯 Priority intervention areas")
-        pr = (f.assign(LowEng=(f["EngagementIndex"] < threshold).astype(int),
-                       HighBurn=(f["BurnoutRisk"] == "High").astype(int))
-              .groupby(["Department", "JobRole"])
-              .agg(Employees=("EngagementIndex", "size"), AvgEngagement=("EngagementIndex", "mean"),
-                   LowEngaged=("LowEng", "sum"), HighBurnout=("HighBurn", "sum"))
-              .reset_index())
-        pr["PriorityScore"] = (pr["LowEngaged"] + pr["HighBurnout"]) / pr["Employees"] * 100
-        pr = pr.sort_values("PriorityScore", ascending=False).round(1)
-        st.dataframe(pr, use_container_width=True, hide_index=True)
-
-# ---------------- Tab 5: Engagement vs Attrition (contextual only) ----------------
-with tab5:
-    st.caption("Attrition is shown for context only; this project does not predict attrition.")
-    att = f.assign(Status=f["Attrition"].map({0: "Stayed", 1: "Left"}))
-    c1, c2 = st.columns(2)
-    c1.plotly_chart(px.box(att, x="Status", y="EngagementIndex", title="Engagement: Stayed vs Left"),
-                    use_container_width=True)
-    c2.plotly_chart(px.bar(att.groupby("Status")["BurnoutScore"].mean().reset_index(),
-                           x="Status", y="BurnoutScore", title="Avg Burnout Score: Stayed vs Left"),
-                    use_container_width=True)
-    st.dataframe(att.groupby("Status")[["EngagementIndex", "WorkLifeBalance", "WorkloadStress"]].mean().round(2))
-
-with tab6:
-    st.markdown("""### How the five KPIs are calculated
-- **Engagement Index:** convert JobInvolvement, JobSatisfaction, EnvironmentSatisfaction and RelationshipSatisfaction from 1?4 to 0?1 using (rating ? 1)/3; average the four and multiply by 100.
-- **Burnout Risk Score:** add the overtime flag (Yes=1) and low work-life balance flag (rating ?2=1); average employee scores (0?2).
-- **Work-Life Balance Index:** average the validated WorkLifeBalance ratings (1?4).
-- **Satisfaction Stability:** for each employee, calculate (1 ? population standard deviation of the four normalized engagement ratings / 0.5) ?100; then average.
-- **Workload Stress:** travel scores are 0 for Non-Travel, 1 for Travel_Rarely and 2 for Travel_Frequently. Calculate ((travel score /2) + overtime flag)/2 ?100, then average.
-
-Burnout levels are Low for score 0, Medium for score 1, and High for score 2. Invalid ratings become missing and are replaced by the column median. JobInvolvement is included among the four engagement dimensions to preserve the original dashboard definition; WorkLifeBalance is separate.
-
-This is a sample HR dataset. These descriptive scores are indicators, not clinical assessments or causal evidence. Attrition is used only as context; there is no prediction model.
-""")
-
-st.caption("Built for Unified Mentor Internship | Dataset: HR Employee Attrition (sample data) | Built with Streamlit")
+pg.run()
+st.caption(FOOTER)

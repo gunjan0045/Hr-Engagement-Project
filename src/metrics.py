@@ -19,7 +19,7 @@ def build_metrics(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
 
     # Attrition -> 0/1 (dataset me Yes/No ya 0/1 dono ho sakte hain)
-    if df["Attrition"].dtype == object:
+    if pd.api.types.is_object_dtype(df["Attrition"].dtype) or pd.api.types.is_string_dtype(df["Attrition"].dtype):
         df["Attrition"] = df["Attrition"].str.strip().map({"Yes": 1, "No": 0})
 
     # Step 1: validate ordinal scales (1-4) and handle missing values

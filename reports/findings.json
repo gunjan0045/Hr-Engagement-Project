@@ -1,0 +1,261 @@
+{
+  "employees": 1470,
+  "fields": 31,
+  "missing": 0,
+  "invalid_ratings": 0,
+  "left": 237,
+  "attrition_pct": 16.122448979591837,
+  "below_50": 434,
+  "averages": {
+    "EngagementIndex": 57.43764172335601,
+    "BurnoutScore": 0.5714285714285714,
+    "WorkLifeBalance": 2.7612244897959184,
+    "SatisfactionStability": 45.25128672117986,
+    "WorkloadStress": 41.30952380952381
+  },
+  "Department": {
+    "Human Resources": {
+      "n": 63,
+      "engagement": 57.67195767195766,
+      "high": 2,
+      "high_pct": 3.1746031746031744
+    },
+    "Research & Development": {
+      "n": 961,
+      "engagement": 57.67429760665973,
+      "high": 85,
+      "high_pct": 8.844953173777315
+    },
+    "Sales": {
+      "n": 446,
+      "engagement": 56.89461883408072,
+      "high": 39,
+      "high_pct": 8.74439461883408
+    }
+  },
+  "JobRole": {
+    "Healthcare Representative": {
+      "n": 131,
+      "engagement": 58.20610687022901,
+      "high": 8,
+      "high_pct": 6.106870229007633
+    },
+    "Human Resources": {
+      "n": 52,
+      "engagement": 56.891025641025635,
+      "high": 2,
+      "high_pct": 3.8461538461538463
+    },
+    "Laboratory Technician": {
+      "n": 259,
+      "engagement": 56.59588159588159,
+      "high": 24,
+      "high_pct": 9.266409266409266
+    },
+    "Manager": {
+      "n": 102,
+      "engagement": 58.8235294117647,
+      "high": 7,
+      "high_pct": 6.862745098039216
+    },
+    "Manufacturing Director": {
+      "n": 145,
+      "engagement": 58.390804597701134,
+      "high": 11,
+      "high_pct": 7.586206896551724
+    },
+    "Research Director": {
+      "n": 80,
+      "engagement": 55.52083333333333,
+      "high": 7,
+      "high_pct": 8.75
+    },
+    "Research Scientist": {
+      "n": 292,
+      "engagement": 58.36187214611871,
+      "high": 32,
+      "high_pct": 10.95890410958904
+    },
+    "Sales Executive": {
+      "n": 326,
+      "engagement": 57.02965235173824,
+      "high": 29,
+      "high_pct": 8.895705521472392
+    },
+    "Sales Representative": {
+      "n": 83,
+      "engagement": 56.024096385542165,
+      "high": 6,
+      "high_pct": 7.228915662650602
+    }
+  },
+  "OverTime": {
+    "No": {
+      "n": 1054,
+      "engagement": 56.633459835547114,
+      "high": 0,
+      "high_pct": 0.0
+    },
+    "Yes": {
+      "n": 416,
+      "engagement": 59.47516025641026,
+      "high": 126,
+      "high_pct": 30.288461538461537
+    }
+  },
+  "BusinessTravel": {
+    "Non-Travel": {
+      "n": 150,
+      "engagement": 57.83333333333332,
+      "high": 10,
+      "high_pct": 6.666666666666667
+    },
+    "Travel_Frequently": {
+      "n": 277,
+      "engagement": 58.303249097472914,
+      "high": 22,
+      "high_pct": 7.9422382671480145
+    },
+    "Travel_Rarely": {
+      "n": 1043,
+      "engagement": 57.15084691594758,
+      "high": 94,
+      "high_pct": 9.012464046021092
+    }
+  },
+  "CommuteBand": {
+    "Short (<=5)": {
+      "n": 632,
+      "engagement": 57.383966244725734,
+      "high": 55,
+      "high_pct": 8.702531645569621
+    },
+    "Medium (6-15)": {
+      "n": 509,
+      "engagement": 57.26915520628683,
+      "high": 38,
+      "high_pct": 7.465618860510806
+    },
+    "Long (>15)": {
+      "n": 329,
+      "engagement": 57.80141843971631,
+      "high": 33,
+      "high_pct": 10.030395136778116
+    }
+  },
+  "JobLevel": {
+    "1": {
+      "n": 543,
+      "engagement": 57.51995089011663,
+      "high": 54,
+      "high_pct": 9.94475138121547
+    },
+    "2": {
+      "n": 534,
+      "engagement": 57.52184769038701,
+      "high": 37,
+      "high_pct": 6.928838951310862
+    },
+    "3": {
+      "n": 218,
+      "engagement": 55.810397553516815,
+      "high": 18,
+      "high_pct": 8.256880733944955
+    },
+    "4": {
+      "n": 106,
+      "engagement": 59.43396226415094,
+      "high": 12,
+      "high_pct": 11.320754716981133
+    },
+    "5": {
+      "n": 69,
+      "engagement": 58.21256038647343,
+      "high": 5,
+      "high_pct": 7.246376811594203
+    }
+  },
+  "Stagnant": {
+    "Recently promoted": {
+      "n": 1097,
+      "engagement": 57.338195077484045,
+      "high": 93,
+      "high_pct": 8.477666362807659
+    },
+    "Stagnant (3+ yrs no promo)": {
+      "n": 373,
+      "engagement": 57.73011617515639,
+      "high": 33,
+      "high_pct": 8.847184986595174
+    }
+  },
+  "role_rankings": {
+    "engagement": {
+      "top": [
+        "Manager",
+        "Manufacturing Director",
+        "Research Scientist"
+      ],
+      "bottom": [
+        "Research Director",
+        "Sales Representative",
+        "Laboratory Technician"
+      ]
+    },
+    "high_pct": {
+      "top": [
+        "Research Scientist",
+        "Laboratory Technician",
+        "Sales Executive"
+      ],
+      "bottom": [
+        "Human Resources",
+        "Healthcare Representative",
+        "Manager"
+      ]
+    }
+  },
+  "burnout": {
+    "Low": {
+      "n": 756,
+      "pct": 51.42857142857143,
+      "left": 69,
+      "attrition_pct": 9.126984126984127
+    },
+    "Medium": {
+      "n": 588,
+      "pct": 40.0,
+      "left": 126,
+      "attrition_pct": 21.428571428571427
+    },
+    "High": {
+      "n": 126,
+      "pct": 8.571428571428571,
+      "left": 42,
+      "attrition_pct": 33.33333333333333
+    }
+  },
+  "status": {
+    "Left": {
+      "n": 237,
+      "EngagementIndex": 50.42194092827004,
+      "BurnoutScore": 0.8860759493670886,
+      "WorkLifeBalance": 2.6582278481012658,
+      "SatisfactionStability": 43.32415242415877,
+      "WorkloadStress": 57.80590717299578
+    },
+    "Stayed": {
+      "n": 1233,
+      "EngagementIndex": 58.78615842119491,
+      "BurnoutScore": 0.5109489051094891,
+      "WorkLifeBalance": 2.781021897810219,
+      "SatisfactionStability": 45.62170912863647,
+      "WorkloadStress": 38.13868613138686
+    }
+  },
+  "correlations": {
+    "WorkLifeBalance": 0.009689373357774535,
+    "YearsAtCompany": 0.0015591234978517457,
+    "YearsSinceLastPromotion": 0.00824260770363471
+  }
+}
